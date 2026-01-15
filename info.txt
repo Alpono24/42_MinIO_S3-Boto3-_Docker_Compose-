@@ -1,0 +1,93 @@
+
+##@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
+# docker --help - Usage:  docker [OPTIONS] COMMAND
+# docker-compose up -d - Запуск
+# docker compose up -d - Запуск
+# docker ps - смотрим какие контейнеры запущены
+# sudo usermod -aG docker $USER - добавить мою учетную запись в группу докер
+# docker run -it ubuntu bash -  запускает интерактивный терминал внутри Docker-контейнера на основе образа Ubuntu.
+
+##@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
+
+
+##@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
+#(.venv) alpono24@alpono24-System-Product-Name:~/PycharmProjects/43 DevOps$ docker exec -it minio bash
+#bash-5.1#  ls
+#afs  bin  boot  data  dev  etc  home  lib  lib64  licenses  media  mnt  opt  proc  root  run  sbin  srv  sys  tmp  usr  var
+#bash-5.1# ls data/test
+#maxresdefault3.jpg
+#bash-5.1#
+
+##@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+
+▌ Часть 1: Работа с MinIO через Python (Boto3)
+
+Код предназначен для взаимодействия с MinIO-сервисом, установленным локально на адресе localhost:9000:
+
+▌ 1. Импорт библиотеки и настройка подключения:
+import boto3
+s3 = boto3.resource(
+    's3',
+    endpoint_url='http://localhost:9000/',
+    aws_access_key_id='minioadmin',
+    aws_secret_access_key='minioadmin',
+    region_name="us-east-1"
+)
+Здесь создаётся клиент MinIO, используя предоставляемые идентификационные данные (aws_access_key_id и aws_secret_access_key).
+
+▌ 2. Операции с bucket:
+
+bucket_name = 'alex-bucket'
+# Проверяем существование bucket, если не существует — создаем
+if not any(b.name == bucket_name for b in s3.buckets.all()):
+    s3.create_bucket(Bucket=bucket_name)
+else:
+    print(f"Ведро '{bucket_name}' уже существует.")
+
+▌ 3. Загрузка файла в bucket:
+
+s3.Bucket(bucket_name).upload_file('qwe1.jpg', 'qwe1.jpg')
+
+▌ 4. Загрузка списка файлов из bucket:
+
+print(f"Список файлов в  {bucket_name}:")
+for obj in s3.Bucket(bucket_name).objects.all():
+    print(obj.key)
+
+▌ 5. Загрузка файла с сервера:
+
+s3.Bucket(bucket_name).download_file('qwe1.jpg', 'download_qwe1.jpg')
+
+
+▌ Часть 2: Конфигурация Docker Compose
+Конфигурация предназначена для запуска MinIO в Docker:
+
+version: "3.9"
+services:
+  minio:
+    image: minio/minio:latest
+    container_name: minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio-data:/data
+volumes:
+  minio-data:
+
+Эта конфигурация делает следующее:
+- Запускает контейнер MinIO с образом minio/minio:latest.
+- Присваивает контейнеру имя minio.
+- Открыты порты 9000 (для запросов API) и 9001 (административная панель).
+- Устанавливает переменные окружения для пользователя и пароля.
+- Монтирует внутренний объём данных контейнера в папку /data.
+
+
+Скрипты позволяют организовать автоматическую загрузку файлов в MinIO, просмотр их списков и последующую загрузку обратно на хост. Docker Compose обеспечивает быстрый и удобный запуск MinIO-сервера с определёнными настройками.
